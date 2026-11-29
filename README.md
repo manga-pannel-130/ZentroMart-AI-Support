@@ -78,8 +78,8 @@ Microphone features require browser support and permission. After adding or chan
 The root `render.yaml` defines two Render web services: the FastAPI backend and the Next.js storefront. To deploy them together:
 
 1. Push the repository to GitHub and select **New > Blueprint** in the Render Dashboard. Connect this repository and the `main` branch.
-2. Provide `GEMINI_API_KEY` as a secret. The Blueprint also prompts for `FRONTEND_ORIGINS` and `NEXT_PUBLIC_API_BASE_URL`, which must be the exact public URLs Render assigns to the two services. If those URLs are not available during the initial prompt, use temporary values, finish creating the services, then replace them in each service's Environment settings.
-3. Redeploy both services after setting the real URLs. The frontend API URL is embedded at build time; the API CORS origin must exactly match the storefront origin.
+2. Provide `GEMINI_API_KEY` as a secret. The Blueprint sets `FRONTEND_ORIGINS` and `NEXT_PUBLIC_API_BASE_URL` to the public URLs for the named Render services; these are not secret values.
+3. If you rename either service or attach a custom domain, update the corresponding URL in `render.yaml` and sync the Blueprint. The frontend API URL is embedded at build time, and the API CORS origin must exactly match the storefront origin.
 4. Optionally add `GNANI_API_KEY`, or the service-specific `GNANI_STT_API_KEY` and `GNANI_TTS_API_KEY`, to the API service for voice features.
 
 The Blueprint pins the API to Python 3.11.11, uses the repository's `requirements.txt`, configures `/api/health` as its health check, and explicitly sets **both services to Render's `free` plan**. No paid compute plan is selected. Free web services sleep after 15 minutes without traffic and can take about a minute to wake; their filesystem is ephemeral. Each free instance has 512 MB RAM, which may not be enough for the API's PyTorch and sentence-transformer model. If the API runs out of memory or cannot load the model, it will need a larger (paid) plan. Review Render's current free-tier limits before deploying.
