@@ -1,0 +1,2 @@
+order_id,customer_id,delivery_pincode,status,placed_at,promised_date,shipped_on,delivered_on,payment_method,delivery_type,total_inr,contacts_last_7_days,is_plus
+12345678,CUST-DEMO-1,560001,delivered,2026-10-10,2026-10-14,2026-10-11,2026-10-13,upi,standard,2499,0,False

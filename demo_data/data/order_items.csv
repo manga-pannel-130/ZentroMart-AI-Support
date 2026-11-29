@@ -1,0 +1,2 @@
+order_id,line_no,sku,title,qty,unit_price_inr,return_category
+12345678,1,ELE-0001,Demo Wireless Headphones,1,2499,electronics

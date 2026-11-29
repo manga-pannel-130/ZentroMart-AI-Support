@@ -1,94 +1,78 @@
-# ZentroMart VoiceOps capstone
+# ZentroMart
 
-This repository implements the four-step VoiceOps brief: prompt-only baseline, document-grounded RAG, stateful tool-using support conversations, and Gnani-only speech input/output. The attached W3D5 adapter-evaluation notebook is a course exercise, not this chatbot; this project reuses its general RAG/evaluation ideas without its event-extraction adapter.
+ZentroMart is a dark, responsive shopping assistant designed to keep shopping intentional. It opens to a blank chat, returns catalog matches only after a product or product type is named, and avoids unrelated recommendations and add-ons. The fictional CSV catalog contains 250 listings across 50 product types, with five distinct brand/model options per type. There is no database, account system, real payment processing, or fulfillment.
 
-## Public repository
+## What it includes
 
-Public GitHub repository: https://github.com/manga-pannel-130/ZentroMart-AI-Support
+- Text chat, one-turn voice dictation, or hands-free voice conversation that listens, replies aloud, and listens again
+- Product matches from the static catalog, including stated budget limits; ask to see all products to browse the full catalog
+- Product details, wishlist, cart, and simulated checkout with local order receipts
+- Gemini for intent understanding and grounded response generation, plus optional Gnani speech-to-text and text-to-speech; browser speech remains available as a fallback
+- FastAPI endpoints backed by the included fictional data and the existing Python support agent
 
-Do not publish the course dataset, recorded input audio, `.env`, model caches, or generated personal data. The checked-in `sample_outputs/` contains generated turn records and Gnani reply audio; the source recordings are excluded.
+The chat API keeps short-lived conversation state in process memory. Products are read from a static CSV; there is no database. Each ordinary chat turn is interpreted by the configured LLM, routed to the catalog or support knowledge base, then phrased by the LLM using retrieved facts. Order verification and escalation actions remain local safeguards. Hands-free voice chat is turn-based, not a simultaneous interruptible audio stream. Product-family images are bundled locally in `frontend/public/products/`; the added photo sources and license details are in `image-credits.csv` in that directory.
 
-## Requirements and setup
+## Run locally
 
-- Python 3.10-3.12 (Python 3.11 recommended)
-- A copy of the provided synthetic capstone dataset extracted outside this repository. The dataset is intentionally not included in this submission package.
-- Your own Gnani API key for voice. Create a local `.env` from `.env.example`; never commit the filled file.
-- Internet access for the first download of the embedding and LLM checkpoints. The default Qwen2.5-1.5B model gives stronger instruction following than the capstone's original 0.5B model; on CPU it needs several GB of memory and may respond more slowly. A GPU helps.
+Requirements: Python 3.10–3.12 (3.11 recommended), Node.js 20.9 or later, and npm.
 
-Install from the repository root:
+Install the Python dependencies from the repository root:
 
 ```bash
 python -m venv .venv
+# macOS/Linux
+source .venv/bin/activate
 # Windows PowerShell
-.venv\Scripts\Activate.ps1
-# macOS/Linux: source .venv/bin/activate
+# .venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 ```
 
-Copy `.env.example` to `.env` and add your own `GNANI_API_KEY`. In the commands below, replace the dataset path with the directory where you extracted the official dataset ZIP. It must contain `kb/`, `data/`, `practice/`, and `tools/`.
+For Gemini, create a key in [Google AI Studio](https://aistudio.google.com/apikey). Copy `.env.example` to `.env`; keys stay on the backend and must never be placed in a `NEXT_PUBLIC_*` variable or committed. The Gemini free tier may use prompts and responses to improve Google products, so use only fictional/demo data with it.
 
-## Required batch run command
+- Set `GNANI_STT_API_KEY` for recorded voice dictation and `GNANI_TTS_API_KEY` for spoken replies. `GNANI_API_KEY` can be used as a shared fallback.
+- Set `GEMINI_API_KEY` for Gemini text handling. With `LLM_PROVIDER=auto`, Gemini is selected when its key is present, followed by Groq, then local Qwen; set `LLM_PROVIDER=gemini` to require Gemini explicitly. `GEMINI_MODEL` optionally selects a model (default `gemini-3.5-flash-lite`). Every ordinary turn uses the LLM for intent understanding and again for the final grounded reply. Catalog, order, and policy facts still come from local data/tools; the model cannot add products or policies to those sources.
+- Groq remains an optional text provider: set `GROQ_API_KEY` and `LLM_PROVIDER=groq` (or use `auto` when no Gemini key is set). `GROQ_MODEL` defaults to `openai/gpt-oss-20b`. Provider errors are not silently replaced with another LLM.
+- Gnani is used only for speech-to-text and text-to-speech. Use `GNANI_STT_API_KEY` for transcription and `GNANI_TTS_API_KEY` for spoken replies; `GNANI_API_KEY` can be a shared fallback when the key has both permissions.
+- Voice chat uses browser speech recognition for live, turn-based input. When Gnani STT is configured, the composer microphone records a dictation clip and sends it to the API for transcription. Gnani TTS is used for spoken replies when configured; browser speech is the fallback. The **Read aloud** control shows a stop state during playback and reports Gnani/browser playback failures below the chat.
 
-Put the provided test audio files in `input_audio/`. Each file is one customer turn; name follow-up files `conversation_turn_01.wav`, `conversation_turn_02.wav`, etc. to retain conversation state. Supported input formats are WAV, FLAC, OGG, and AIFF. Use an explicit Gnani STT language code; `en-IN` accepts mixed English/Hindi.
-
-```bash
-python run.py --audio-dir input_audio --output-dir sample_outputs --data-dir "C:/path/to/Capstone_Project_Dataset_FTTT_2026" --stt-language en-IN --tts-language auto
-```
-
-For example, in PowerShell, use the same command with the dataset's actual Windows path. The command processes all supported files recursively and creates `sample_outputs/turns.json`, `turns.csv`, and one Gnani-generated WAV answer per successfully processed audio turn under `sample_outputs/audio/`. Every record includes the transcript, unedited agent reply, retrieved section IDs, decision, tool calls, and processing status. The transcript is the ASR result; the answer is generated by the agent. Failures are retained as rows with an error status.
-
-The batch command requires your own Gnani key for both STT and TTS. It does not fall back to another speech provider. It uses Gnani's Realtime STT and TTS SDKs and explicitly selects `timbre-v2.5` by default. The client normalizes source clips locally before sending them to Gnani. See Gnani's [STT Realtime docs](https://docs.gnani.ai/api/STT/stt-websocket) and [TTS Realtime docs](https://docs.gnani.ai/api/TTS/tts-websocket).
-
-## Local text demo
-
-The app loads `.env` and automatically checks the project folder and the common `Desktop/Projects/zentromart-capstone-submission` location for the dataset. If you extracted the dataset elsewhere, set its root before launching Streamlit:
-
-```powershell
-$env:ZENTROMART_DATA_DIR = "C:\path\to\Capstone_Project_Dataset_FTTT_2026"
-python -m streamlit run src/app.py
-```
-
-The text demo works without Gnani credentials. For voice input, record a clip, select **Transcribe recording**, review or edit the transcript, then select **Send voice message**. This explicit flow prevents duplicate transcription requests during Streamlit reruns. Replies are shown as text and spoken with Gnani TTS by default when GNANI_API_KEY is configured; turn off “Speak replies with Gnani TTS” in the sidebar for text-only mode. The audio player appears with each assistant reply and attempts to play automatically; browser playback settings may require clicking Play. The large Qwen checkpoint is loaded on the first request that needs generated text, so initial page display does not wait for the 3 GB model download/load. Python dependencies are not installed by the Streamlit launch command. The report's Step 1/Step 2 scores were measured with Qwen2.5-0.5B-Instruct, not the current 1.5B runtime default.
-
-## Evaluation commands
-
-Run the required same-model Step 1 prompt-only vs Step 2 RAG comparison on all 52 visible practice questions:
+In one terminal, start the API:
 
 ```bash
-# PowerShell: $env:ZENTROMART_DATA_DIR = "C:\path\to\Capstone_Project_Dataset_FTTT_2026"
-# macOS/Linux: export ZENTROMART_DATA_DIR="/path/to/Capstone_Project_Dataset_FTTT_2026"
-python src/evaluate_steps.py
+uvicorn src.api:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Run retrieval diagnostics and generated-answer phrase checks:
+In another terminal:
 
 ```bash
-python src/evaluate.py --top-k 5 --generate
+cd frontend
+npm ci
+npm run dev
 ```
 
-Replay all 23 visible multi-turn practice conversations:
+Open <http://localhost:3000>. The API is available at <http://localhost:8000>; its interactive documentation is at <http://localhost:8000/docs>.
+
+The default catalog and fictional policies load from `demo_data/`. To use another compatible dataset, set `ZENTROMART_DATA_DIR` to its root before starting the API. For example:
 
 ```bash
-python src/evaluate_conversations.py
+export ZENTROMART_DATA_DIR="/path/to/dataset"
 ```
 
-Validate the extracted data tables and joins:
+Set `FRONTEND_ORIGINS` in `.env` to a comma-separated list of the frontend origins allowed to call the API. To point the frontend at a different API, copy `frontend/.env.local.example` to `frontend/.env.local` and set `NEXT_PUBLIC_API_BASE_URL`.
+
+Microphone features require browser support and permission. After adding or changing a key, restart the API and reload the page. `/api/health` reports configured keys and the selected LLM provider, but key presence does not verify that a key is valid or authorized.
+
+## Checks
 
 ```bash
-python src/validate_dataset.py
+python -m unittest discover -s tests -v
+cd frontend
+npm run lint
+npx tsc --noEmit
+npm run build
 ```
 
-These are visible development examples, not the organizers' unseen test. The script saves the actual answers and metrics under `evaluation/`; review misses and language-specific answers manually. Phrase matching is a heuristic, not a semantic correctness score. Never tune on the organizers' held-out audio/questions.
+## Existing capstone tools
 
-## What is in the package
+The repository also retains the original Streamlit capstone demo (`src/app.py`), batch voice runner (`run.py`), and dataset evaluation scripts. These are separate from the storefront. They may require the full course dataset, which is not included; see their script options and the relevant data instructions before running them.
 
-- `run.py`: batch audio-to-text-to-agent-to-audio command.
-- `src/zentro_agent.py`: RAG, product lookup, verified order flow, escalation, ticket calls.
-- `src/gnani_voice.py`: local audio conversion, Gnani STT, spoken-answer formatting, Gnani TTS.
-- `src/evaluate_steps.py`: Step 1 vs Step 2 practice comparison.
-- `src/evaluate.py`, `src/evaluate_conversations.py`: retrieval and dialogue checks.
-- `report.pdf`: concise project report (maximum four pages).
-- `demo.mp4`: two-minute demo, added after recording with the student's own Gnani key.
-- `sample_outputs/`: generated artifacts from the batch command.
-
-Only synthetic course data should be used. The supplied order verifier and ticket tool are simulations, not production security or support systems. Never record another person without their written consent.
+All included products, policies, and order examples are fictional. Do not use this demo to handle real customers or payments. The supplied order verification and support tools are simulations, not production security systems.

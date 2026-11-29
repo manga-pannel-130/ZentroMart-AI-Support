@@ -1,6 +1,9 @@
 .env
 .venv/
 venv/
+frontend/node_modules/
+frontend/.next/
+frontend/.env.local
 __pycache__/
 *.py[cod]
 .cache/
@@ -13,4 +16,10 @@ review_tmp/
 data/
 kb/
 practice/
+!demo_data/data/
+!demo_data/data/**
+!demo_data/kb/
+!demo_data/kb/**
+!demo_data/practice/
+!demo_data/practice/**
 src/tools/tickets_created.csv

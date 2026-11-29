@@ -38,7 +38,7 @@ def _wav_to_pcm16_mono(audio_bytes: bytes, target_rate: int = 16000) -> bytes:
 def transcribe_recording(audio_bytes: bytes, language: str = "en-IN",
                          api_key: str | None = None) -> tuple[str, list[dict[str, Any]]]:
     """Transcribe a user recording through Gnani STT."""
-    api_key = api_key or os.getenv("GNANI_API_KEY")
+    api_key = api_key or os.getenv("GNANI_STT_API_KEY") or os.getenv("GNANI_API_KEY")
     if not api_key:
         raise RuntimeError("Set GNANI_API_KEY in the environment or app secrets to enable voice.")
     from gnani.stt import GnaniSTTStreamClient
@@ -137,9 +137,10 @@ def format_for_voice(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
-def synthesize_reply(text: str, language: str = "auto", voice: str | None = None) -> bytes:
+def synthesize_reply(text: str, language: str = "auto", voice: str | None = None,
+                     api_key: str | None = None) -> bytes:
     """Request streamed Gnani TTS and collect its WAV response for browser playback."""
-    api_key = os.getenv("GNANI_API_KEY")
+    api_key = api_key or os.getenv("GNANI_TTS_API_KEY") or os.getenv("GNANI_API_KEY")
     if not api_key:
         raise RuntimeError("Set GNANI_API_KEY in the environment or app secrets to enable voice.")
     from gnani.tts import GnaniTTSRealtimeClient

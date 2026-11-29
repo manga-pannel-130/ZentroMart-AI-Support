@@ -1,0 +1,2 @@
+customer_id,name,phone,pincode,is_plus
+CUST-DEMO-1,Demo Customer,900001234,560001,False

@@ -109,7 +109,7 @@ def main() -> None:
                   "hard_negative_retrieved": hard_hit, "answer": ""}
 
         if agent and row["answerable"].casefold() == "true" and row["expected_decision"] == "answer":
-            answer = agent._render(question, evidence, product)
+            answer, _ = agent._render(question, evidence, product)
             required_groups = groups(row["must_include"])
             forbidden = [x.strip() for x in (row["must_not_include"] or "").split(";") if x.strip()]
             req_ok = all(contains_alternatives(answer, alt) for alt in required_groups)

@@ -18,12 +18,22 @@ st.set_page_config(page_title="ZentroMart Support Assistant", page_icon="🛍️
 
 from data_paths import resolve_data_root
 try:
-    os.environ["ZENTROMART_DATA_DIR"] = str(resolve_data_root())
+    dataset_root = resolve_data_root()
 except FileNotFoundError as exc:
-    st.error("The capstone dataset could not be found or is incomplete.")
-    st.info("Set ZENTROMART_DATA_DIR to the extracted dataset folder containing kb/, data/, practice/, and tools/.")
-    st.code(str(exc))
-    st.stop()
+    if os.getenv("ZENTROMART_DATA_DIR"):
+        st.error("The configured capstone dataset could not be found or is incomplete.")
+        st.info("Set ZENTROMART_DATA_DIR to a complete dataset folder containing kb/, data/, practice/, and tools/.")
+        st.code(str(exc))
+        st.stop()
+    try:
+        dataset_root = resolve_data_root(APP_ROOT / "demo_data")
+    except FileNotFoundError:
+        st.error("No complete capstone dataset or bundled demo data could be found.")
+        st.info("Set ZENTROMART_DATA_DIR to a dataset folder containing kb/, data/, practice/, and tools/.")
+        st.code(str(exc))
+        st.stop()
+    st.info("Using bundled fictional demo data. Set ZENTROMART_DATA_DIR to use the full capstone dataset.")
+os.environ["ZENTROMART_DATA_DIR"] = str(dataset_root)
 
 from zentro_agent import LocalGenerator, HybridRetriever, ZentroSupportAgent, is_proof, load_sections
 
