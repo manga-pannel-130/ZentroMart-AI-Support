@@ -13,6 +13,6 @@ npm run dev
 
 The storefront defaults to `http://localhost:8000` for its API. To use another backend during local development, set `NEXT_PUBLIC_API_BASE_URL` in `frontend/.env.local`.
 
-## Deploy the frontend
+## Deploy
 
-Deploy this directory as the Vercel project root and set `NEXT_PUBLIC_API_BASE_URL` to the public base URL of the deployed FastAPI service before building. Configure the API's `FRONTEND_ORIGINS` with the deployed storefront origin. Keep Gemini and Gnani credentials on the backend; never put them in `NEXT_PUBLIC_*` variables.
+The root [`render.yaml`](../render.yaml) deploys this frontend and the FastAPI backend as separate Render web services. Set `NEXT_PUBLIC_API_BASE_URL` to the API service's public URL and configure the API's `FRONTEND_ORIGINS` with this storefront's public origin. See the [root README](../README.md#deploy-on-render) for Blueprint setup, environment variables, and deployment limitations.

@@ -73,18 +73,20 @@ Set `FRONTEND_ORIGINS` in `.env` to a comma-separated list of the frontend origi
 
 Microphone features require browser support and permission. After adding or changing a key, restart the API and reload the page. `/api/health` reports configured keys and the selected LLM provider, but key presence does not verify that a key is valid or authorized.
 
-## Deployment
+## Deploy on Render
 
-Vercel is a good fit for the Next.js frontend, but the simplest deployment for this project is split: deploy `frontend/` to Vercel and run the FastAPI service on a Python/container host such as Render, Fly.io, or Railway. The API depends on Python ML packages and a locally loaded embedding model, and its chat sessions are process-local; those needs make a long-running Python service a better fit than treating the whole project as a frontend-only Vercel deployment. Hosting the API as serverless functions would require additional work around dependencies, cold starts, and shared session storage.
+The root `render.yaml` defines two Render web services: the FastAPI backend and the Next.js storefront. To deploy them together:
 
-For a split deployment:
+1. Push the repository to GitHub and select **New > Blueprint** in the Render Dashboard. Connect this repository and the `main` branch.
+2. Provide `GEMINI_API_KEY` as a secret. The Blueprint also prompts for `FRONTEND_ORIGINS` and `NEXT_PUBLIC_API_BASE_URL`, which must be the exact public URLs Render assigns to the two services. If those URLs are not available during the initial prompt, use temporary values, finish creating the services, then replace them in each service's Environment settings.
+3. Redeploy both services after setting the real URLs. The frontend API URL is embedded at build time; the API CORS origin must exactly match the storefront origin.
+4. Optionally add `GNANI_API_KEY`, or the service-specific `GNANI_STT_API_KEY` and `GNANI_TTS_API_KEY`, to the API service for voice features.
 
-1. Deploy `frontend/` as the Vercel project root. Set `NEXT_PUBLIC_API_BASE_URL` to the public base URL of the deployed API before the frontend build.
-2. Deploy the repository's Python API with a start command such as `uvicorn src.api:app --host 0.0.0.0 --port $PORT`.
-3. Set `FRONTEND_ORIGINS` on the API to the exact deployed frontend origin, such as `https://your-store.vercel.app`.
-4. Configure `GEMINI_API_KEY`, `LLM_PROVIDER=gemini`, and any optional Gnani keys as secrets in the API host—not as `NEXT_PUBLIC_*` variables in Vercel. Include the `demo_data/` directory with the API deployment.
+The Blueprint pins the API to Python 3.11.11, uses the repository's `requirements.txt`, and configures `/api/health` as its health check. It deliberately does not choose a compute plan or store any secrets in YAML. The default Render web-service plan has limited memory; this API loads PyTorch and a sentence-transformer model, so choose a plan with enough RAM (2 GB is a safer starting point) and review current pricing before deployment.
 
-For a single-host deployment, use a platform that supports both Node.js and Python services or deploy the project in containers. Before using real users or scaling beyond a demo, move conversation state to shared persistent storage and replace the simulated order verification, checkout, and fulfillment flows with production-grade systems.
+The Blueprint deploys the frontend and API on Render. You can also deploy `frontend/` to Vercel and host the API separately, using the same `NEXT_PUBLIC_API_BASE_URL` and `FRONTEND_ORIGINS` settings. Keep all provider keys on the API host, never in `NEXT_PUBLIC_*` variables.
+
+The API stores chat sessions in process memory, so a restart clears them and multiple instances do not share them. Before using real customers or scaling beyond a demo, move session state to shared persistent storage and replace the simulated order verification, checkout, and fulfillment flows with production-grade systems.
 
 ## Checks
 
