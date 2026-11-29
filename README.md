@@ -82,7 +82,7 @@ The root `render.yaml` defines two Render web services: the FastAPI backend and 
 3. Redeploy both services after setting the real URLs. The frontend API URL is embedded at build time; the API CORS origin must exactly match the storefront origin.
 4. Optionally add `GNANI_API_KEY`, or the service-specific `GNANI_STT_API_KEY` and `GNANI_TTS_API_KEY`, to the API service for voice features.
 
-The Blueprint pins the API to Python 3.11.11, uses the repository's `requirements.txt`, and configures `/api/health` as its health check. It deliberately does not choose a compute plan or store any secrets in YAML. The default Render web-service plan has limited memory; this API loads PyTorch and a sentence-transformer model, so choose a plan with enough RAM (2 GB is a safer starting point) and review current pricing before deployment.
+The Blueprint pins the API to Python 3.11.11, uses the repository's `requirements.txt`, configures `/api/health` as its health check, and explicitly sets **both services to Render's `free` plan**. No paid compute plan is selected. Free web services sleep after 15 minutes without traffic and can take about a minute to wake; their filesystem is ephemeral. Each free instance has 512 MB RAM, which may not be enough for the API's PyTorch and sentence-transformer model. If the API runs out of memory or cannot load the model, it will need a larger (paid) plan. Review Render's current free-tier limits before deploying.
 
 The Blueprint deploys the frontend and API on Render. You can also deploy `frontend/` to Vercel and host the API separately, using the same `NEXT_PUBLIC_API_BASE_URL` and `FRONTEND_ORIGINS` settings. Keep all provider keys on the API host, never in `NEXT_PUBLIC_*` variables.
 
