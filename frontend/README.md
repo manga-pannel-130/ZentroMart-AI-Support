@@ -1,36 +1,18 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ZentroMart storefront
 
-## Getting Started
+This directory contains the Next.js storefront UI. It calls the separate FastAPI backend in the repository root for catalog, chat, and voice features. See the [root README](../README.md) for the full architecture, data limitations, setup, and deployment guidance.
 
-First, run the development server:
+## Run locally
+
+Requirements: Node.js 20.9 or later and npm.
 
 ```bash
+npm ci
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The storefront defaults to `http://localhost:8000` for its API. To use another backend during local development, set `NEXT_PUBLIC_API_BASE_URL` in `frontend/.env.local`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Deploy the frontend
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Deploy this directory as the Vercel project root and set `NEXT_PUBLIC_API_BASE_URL` to the public base URL of the deployed FastAPI service before building. Configure the API's `FRONTEND_ORIGINS` with the deployed storefront origin. Keep Gemini and Gnani credentials on the backend; never put them in `NEXT_PUBLIC_*` variables.

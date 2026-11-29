@@ -2,6 +2,18 @@
 
 ZentroMart is a dark, responsive shopping assistant designed to keep shopping intentional. It opens to a blank chat, returns catalog matches only after a product or product type is named, and avoids unrelated recommendations and add-ons. The fictional CSV catalog contains 250 listings across 50 product types, with five distinct brand/model options per type. There is no database, account system, real payment processing, or fulfillment.
 
+## Current architecture
+
+The current project is a Next.js storefront paired with a Python FastAPI service:
+
+- `frontend/` contains the storefront, product catalog UI, chat, voice controls, cart, wishlist, and simulated checkout.
+- `src/api.py` serves the catalog, chat, health, and voice endpoints. The API loads the bundled demo dataset by default.
+- `src/zentro_agent.py` routes questions through local product/policy retrieval and the configured text model. Gemini is preferred when `LLM_PROVIDER=auto` and `GEMINI_API_KEY` is set; Groq and a local Qwen model are alternatives.
+- `demo_data/` contains fictional catalog, order, customer, and policy data.
+- `src/app.py`, `run.py`, and the evaluation scripts are the retained Streamlit capstone demo and batch tools; they are separate from the storefront API.
+
+The API keeps up to 500 chat sessions in process memory for up to one hour. Sessions disappear on restart and are not shared across multiple API instances. Even when Gemini handles text, the API loads a local sentence-transformer model for retrieval. This is a demo, not a production customer-support or commerce system.
+
 ## What it includes
 
 - Text chat, one-turn voice dictation, or hands-free voice conversation that listens, replies aloud, and listens again
@@ -61,12 +73,26 @@ Set `FRONTEND_ORIGINS` in `.env` to a comma-separated list of the frontend origi
 
 Microphone features require browser support and permission. After adding or changing a key, restart the API and reload the page. `/api/health` reports configured keys and the selected LLM provider, but key presence does not verify that a key is valid or authorized.
 
+## Deployment
+
+Vercel is a good fit for the Next.js frontend, but the simplest deployment for this project is split: deploy `frontend/` to Vercel and run the FastAPI service on a Python/container host such as Render, Fly.io, or Railway. The API depends on Python ML packages and a locally loaded embedding model, and its chat sessions are process-local; those needs make a long-running Python service a better fit than treating the whole project as a frontend-only Vercel deployment. Hosting the API as serverless functions would require additional work around dependencies, cold starts, and shared session storage.
+
+For a split deployment:
+
+1. Deploy `frontend/` as the Vercel project root. Set `NEXT_PUBLIC_API_BASE_URL` to the public base URL of the deployed API before the frontend build.
+2. Deploy the repository's Python API with a start command such as `uvicorn src.api:app --host 0.0.0.0 --port $PORT`.
+3. Set `FRONTEND_ORIGINS` on the API to the exact deployed frontend origin, such as `https://your-store.vercel.app`.
+4. Configure `GEMINI_API_KEY`, `LLM_PROVIDER=gemini`, and any optional Gnani keys as secrets in the API host—not as `NEXT_PUBLIC_*` variables in Vercel. Include the `demo_data/` directory with the API deployment.
+
+For a single-host deployment, use a platform that supports both Node.js and Python services or deploy the project in containers. Before using real users or scaling beyond a demo, move conversation state to shared persistent storage and replace the simulated order verification, checkout, and fulfillment flows with production-grade systems.
+
 ## Checks
 
 ```bash
 python -m unittest discover -s tests -v
 cd frontend
 npm run lint
+npx next typegen
 npx tsc --noEmit
 npm run build
 ```
