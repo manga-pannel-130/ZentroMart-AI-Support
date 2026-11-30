@@ -300,7 +300,7 @@ def _get_agent() -> ZentroSupportAgent:
 
 
 def _retrieval_mode() -> str:
-    return os.getenv("RETRIEVAL_MODE", "hybrid").strip().casefold()
+    return os.getenv("RETRIEVAL_MODE", "bm25").strip().casefold()
 
 
 def _llm_provider() -> str:

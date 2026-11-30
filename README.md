@@ -12,7 +12,7 @@ The current project is a Next.js storefront paired with a Python FastAPI service
 - `demo_data/` contains fictional catalog, order, customer, and policy data.
 - `src/app.py`, `run.py`, and the evaluation scripts are the retained Streamlit capstone demo and batch tools; they are separate from the storefront API.
 
-The API keeps up to 500 chat sessions in process memory for up to one hour. Sessions disappear on restart and are not shared across multiple API instances. Retrieval uses BM25 by default on the Render free service; Gemini still handles intent understanding and writes each response. Set `RETRIEVAL_MODE=hybrid` on a host with enough memory to also use the local sentence-transformer model. This is a demo, not a production customer-support or commerce system.
+The API keeps up to 500 chat sessions in process memory for up to one hour. Sessions disappear on restart and are not shared across multiple API instances. Retrieval uses BM25 by default; Gemini still handles intent understanding and writes each response. Set `RETRIEVAL_MODE=hybrid` on a host with enough memory to also use the local sentence-transformer model. This is a demo, not a production customer-support or commerce system.
 
 ## What it includes
 

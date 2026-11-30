@@ -22,6 +22,7 @@ from src.api import (  # noqa: E402
     _get_agent,
     _llm_provider,
     _query_products,
+    _retrieval_mode,
     chat,
     health,
     synthesize_voice,
@@ -341,6 +342,10 @@ class StoreSearchTests(unittest.TestCase):
 
         with patch.dict("os.environ", {"LLM_PROVIDER": "auto"}, clear=True):
             self.assertEqual(_llm_provider(), "local")
+
+    def test_api_defaults_to_bm25_retrieval(self) -> None:
+        with patch.dict("os.environ", {}, clear=True):
+            self.assertEqual(_retrieval_mode(), "bm25")
 
     def test_bm25_retrieval_builds_gemini_agent_without_embedding_model(self) -> None:
         with patch.dict(
