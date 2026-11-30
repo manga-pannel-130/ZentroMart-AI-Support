@@ -16,10 +16,21 @@ from fastapi import HTTPException
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from src.api import ChatRequest, SpeechRequest, _llm_provider, _query_products, chat, health, synthesize_voice  # noqa: E402
+from src.api import (  # noqa: E402
+    ChatRequest,
+    SpeechRequest,
+    _get_agent,
+    _llm_provider,
+    _query_products,
+    chat,
+    health,
+    synthesize_voice,
+)
 from zentro_agent import (  # noqa: E402
     GeminiGenerator,
     GroqGenerator,
+    HybridRetriever,
+    Section,
     ZentroSupportAgent,
     redact_sensitive_text,
 )
@@ -330,6 +341,41 @@ class StoreSearchTests(unittest.TestCase):
 
         with patch.dict("os.environ", {"LLM_PROVIDER": "auto"}, clear=True):
             self.assertEqual(_llm_provider(), "local")
+
+    def test_bm25_retrieval_builds_gemini_agent_without_embedding_model(self) -> None:
+        with patch.dict(
+            "os.environ",
+            {
+                "LLM_PROVIDER": "gemini",
+                "GEMINI_API_KEY": "test-key",
+                "RETRIEVAL_MODE": "bm25",
+            },
+            clear=True,
+        ), patch("src.api._agent", None), patch("src.api.GeminiGenerator") as generator, patch(
+            "src.api.HybridRetriever"
+        ) as retriever, patch("src.api.load_sections", return_value=[]), patch(
+            "src.api.ZentroSupportAgent"
+        ) as agent:
+            _get_agent()
+
+        generator.assert_called_once_with("test-key", "gemini-3.5-flash-lite")
+        retriever.assert_called_once_with([], None, top_k=6)
+        agent.assert_called_once_with(retriever.return_value, generator.return_value)
+
+    def test_bm25_retriever_finds_matching_sections_without_an_embedder(self) -> None:
+        sections = [
+            Section("RET-1", "Return policy", "Return a product within thirty days.",
+                    "POL-RET", "policy", "current", "", "en"),
+            Section("DEL-1", "Shipping", "Orders ship within three business days.",
+                    "POL-DEL", "policy", "current", "", "en"),
+        ]
+        retriever = HybridRetriever(sections, None, top_k=1)
+
+        results = retriever.search("return product")
+
+        self.assertEqual([item["section_id"] for item in results], ["RET-1"])
+        self.assertGreater(results[0]["bm25_score"], 0)
+        self.assertTrue(retriever.confident("return product", results))
 
     def test_invalid_provider_is_sanitized_in_health_status(self) -> None:
         with patch.dict("os.environ", {"LLM_PROVIDER": "test-secret-value"}, clear=True):

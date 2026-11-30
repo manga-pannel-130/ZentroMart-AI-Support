@@ -1,6 +1,9 @@
 import type { ChatReply, Product } from "@/lib/types";
 
-const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000").replace(/\/$/, "");
+const DEFAULT_API_BASE = process.env.NODE_ENV === "production"
+  ? "https://zentromart-api.onrender.com"
+  : "http://localhost:8000";
+const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL || DEFAULT_API_BASE).replace(/\/$/, "");
 
 export async function getCatalog(signal?: AbortSignal): Promise<{ products: Product[]; categories: string[] }> {
   const response = await fetch(`${API_BASE}/api/products`, { signal });

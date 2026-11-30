@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-The storefront defaults to `http://localhost:8000` for its API. To use another backend during local development, set `NEXT_PUBLIC_API_BASE_URL` in `frontend/.env.local`.
+Local development defaults to `http://localhost:8000`; production defaults to the deployed Render API. Set `NEXT_PUBLIC_API_BASE_URL` to override the API URL. Because this public variable is embedded at build time, rebuild the storefront after changing it.
 
 ## Deploy
 

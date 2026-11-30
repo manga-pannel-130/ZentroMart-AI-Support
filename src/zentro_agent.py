@@ -175,10 +175,8 @@ def _parse_intent(content: str) -> dict[str, str]:
 
 
 class HybridRetriever:
-    """BM25 + multilingual E5 dense retrieval with source-aware ranking."""
-    def __init__(self, sections: list[Section], embedder: Any, top_k: int = 6):
-        import numpy as np
-        self.np = np
+    """BM25 retrieval with optional multilingual E5 ranking."""
+    def __init__(self, sections: list[Section], embedder: Any | None, top_k: int = 6):
         current = [s for s in sections if
                    (s.status == "current" and
                     (not s.effective_from or s.effective_from <= AS_OF.isoformat())) or
@@ -212,9 +210,12 @@ class HybridRetriever:
         for doc in self.docs:
             for term in set(doc):
                 self.df[term] = self.df.get(term, 0) + 1
-        self.vectors = embedder.encode(["passage: " + s.content for s in self.sections],
-                                       normalize_embeddings=True, convert_to_numpy=True,
-                                       show_progress_bar=False)
+        self.vectors = (
+            embedder.encode(["passage: " + s.content for s in self.sections],
+                            normalize_embeddings=True, convert_to_numpy=True,
+                            show_progress_bar=False)
+            if embedder is not None else None
+        )
 
     def _bm25(self, query: str) -> list[float]:
         terms = tokenize(query)
@@ -238,14 +239,18 @@ class HybridRetriever:
     def search(self, query: str, top_k: int | None = None,
                allow_legacy_electronics: bool = False) -> list[dict[str, Any]]:
         k = top_k or self.top_k
-        qv = self.embedder.encode(["query: " + query], normalize_embeddings=True,
-                                  convert_to_numpy=True, show_progress_bar=False)[0]
-        dense = (self.vectors @ qv).astype(float).tolist()
         lexical = self._bm25(query)
-        dense_order = sorted(range(len(dense)), key=lambda i: dense[i], reverse=True)
         bm25_order = sorted(range(len(lexical)), key=lambda i: lexical[i], reverse=True)
-        dense_rank = {idx: rank + 1 for rank, idx in enumerate(dense_order)}
         bm25_rank = {idx: rank + 1 for rank, idx in enumerate(bm25_order)}
+        if self.embedder is None:
+            dense = [0.0] * len(self.sections)
+            dense_rank = bm25_rank
+        else:
+            qv = self.embedder.encode(["query: " + query], normalize_embeddings=True,
+                                      convert_to_numpy=True, show_progress_bar=False)[0]
+            dense = (self.vectors @ qv).astype(float).tolist()
+            dense_order = sorted(range(len(dense)), key=lambda i: dense[i], reverse=True)
+            dense_rank = {idx: rank + 1 for rank, idx in enumerate(dense_order)}
         fused = []
         for i, section in enumerate(self.sections):
             rrf = 0.55 / (60 + dense_rank[i]) + 0.45 / (60 + bm25_rank[i])
@@ -302,6 +307,8 @@ class HybridRetriever:
         # semantic similarity. Indic-script and common Hinglish queries retain
         # the cross-language path even when English lexical overlap is absent.
         if devanagari or hinglish:
+            if self.embedder is None:
+                return any(item["bm25_score"] > 0 for item in results)
             return any(item["dense_score"] >= 0.22 for item in results)
         required_overlap = min(2, max(1, len(query_terms)))
         for item in results:

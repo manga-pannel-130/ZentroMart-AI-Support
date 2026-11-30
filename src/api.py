@@ -284,13 +284,23 @@ def _get_agent() -> ZentroSupportAgent:
                 "LLM_PROVIDER must be 'auto', 'local', 'gemini', or 'groq'. "
                 "Put your provider secret in its *_API_KEY variable, not LLM_PROVIDER."
             )
-        from sentence_transformers import SentenceTransformer
+        retrieval_mode = _retrieval_mode()
+        if retrieval_mode == "hybrid":
+            from sentence_transformers import SentenceTransformer
 
-        embedder_id = os.getenv("EMBED_MODEL_ID", "intfloat/multilingual-e5-small")
-        embedder = SentenceTransformer(embedder_id, device="cpu")
+            embedder_id = os.getenv("EMBED_MODEL_ID", "intfloat/multilingual-e5-small")
+            embedder = SentenceTransformer(embedder_id, device="cpu")
+        elif retrieval_mode == "bm25":
+            embedder = None
+        else:
+            raise RuntimeError("RETRIEVAL_MODE must be 'hybrid' or 'bm25'.")
         retriever = HybridRetriever(load_sections(), embedder, top_k=6)
         _agent = ZentroSupportAgent(retriever, model)
         return _agent
+
+
+def _retrieval_mode() -> str:
+    return os.getenv("RETRIEVAL_MODE", "hybrid").strip().casefold()
 
 
 def _llm_provider() -> str:
@@ -316,6 +326,7 @@ def health() -> dict[str, str | bool]:
         "status": "ok",
         "mode": "fictional-demo" if DATA_ROOT == ROOT / "demo_data" else "dataset",
         "llm_provider": provider,
+        "retrieval_mode": _retrieval_mode(),
         "gemini_llm_configured": bool(os.getenv("GEMINI_API_KEY", "").strip()),
         "gemini_model": os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite") if provider == "gemini" else "",
         "groq_llm_configured": bool(os.getenv("GROQ_API_KEY", "").strip()),

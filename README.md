@@ -12,7 +12,7 @@ The current project is a Next.js storefront paired with a Python FastAPI service
 - `demo_data/` contains fictional catalog, order, customer, and policy data.
 - `src/app.py`, `run.py`, and the evaluation scripts are the retained Streamlit capstone demo and batch tools; they are separate from the storefront API.
 
-The API keeps up to 500 chat sessions in process memory for up to one hour. Sessions disappear on restart and are not shared across multiple API instances. Even when Gemini handles text, the API loads a local sentence-transformer model for retrieval. This is a demo, not a production customer-support or commerce system.
+The API keeps up to 500 chat sessions in process memory for up to one hour. Sessions disappear on restart and are not shared across multiple API instances. Retrieval uses BM25 by default on the Render free service; Gemini still handles intent understanding and writes each response. Set `RETRIEVAL_MODE=hybrid` on a host with enough memory to also use the local sentence-transformer model. This is a demo, not a production customer-support or commerce system.
 
 ## What it includes
 
@@ -82,7 +82,7 @@ The root `render.yaml` defines two Render web services: the FastAPI backend and 
 3. If you rename either service or attach a custom domain, update the corresponding URL in `render.yaml` and sync the Blueprint. The frontend API URL is embedded at build time, and the API CORS origin must exactly match the storefront origin.
 4. Optionally add `GNANI_API_KEY`, or the service-specific `GNANI_STT_API_KEY` and `GNANI_TTS_API_KEY`, to the API service for voice features.
 
-The Blueprint pins the API to Python 3.11.11, uses the repository's `requirements.txt`, configures `/api/health` as its health check, and explicitly sets **both services to Render's `free` plan**. No paid compute plan is selected. Free web services sleep after 15 minutes without traffic and can take about a minute to wake; their filesystem is ephemeral. Each free instance has 512 MB RAM, which may not be enough for the API's PyTorch and sentence-transformer model. If the API runs out of memory or cannot load the model, it will need a larger (paid) plan. Review Render's current free-tier limits before deploying.
+The Blueprint pins the API to Python 3.11.11, uses the repository's `requirements.txt`, configures `/api/health` as its health check, and explicitly sets **both services to Render's `free` plan**. No paid compute plan is selected. Free web services sleep after 15 minutes without traffic and can take about a minute to wake; their filesystem is ephemeral. Each free instance has 512 MB RAM, so this API uses BM25 retrieval instead of loading PyTorch and a sentence-transformer model. Gemini still handles each chat response. Review Render's current free-tier limits before deploying.
 
 The Blueprint deploys the frontend and API on Render. You can also deploy `frontend/` to Vercel and host the API separately, using the same `NEXT_PUBLIC_API_BASE_URL` and `FRONTEND_ORIGINS` settings. Keep all provider keys on the API host, never in `NEXT_PUBLIC_*` variables.
 
