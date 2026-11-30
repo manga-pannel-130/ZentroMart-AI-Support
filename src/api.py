@@ -50,6 +50,7 @@ from zentro_agent import (  # noqa: E402
 
 LOGGER = logging.getLogger(__name__)
 MAX_AUDIO_BYTES = 8 * 1024 * 1024
+MAX_CHAT_PRODUCTS = 40
 SESSION_LIMIT = 500
 SESSION_TTL_SECONDS = 60 * 60
 SEARCH_STOP_WORDS = {
@@ -238,6 +239,36 @@ def _catalog_summary(catalog: list[dict]) -> str:
     return f"{len(catalog)} listings across {len(counts)} product groups: {groups}."
 
 
+def _requested_category(message: str, catalog: list[dict]) -> str | None:
+    ignored = {
+        "a", "all", "available", "can", "different", "find", "in", "list", "me",
+        "only", "please", "product", "products", "show", "the", "to", "you",
+    }
+    words = [
+        word for word in re.findall(r"[a-z0-9]+", message.casefold())
+        if word not in ignored
+    ]
+    for label in sorted(
+        {str(item.get("category_label", "")) for item in catalog if item.get("category_label")},
+        key=len,
+        reverse=True,
+    ):
+        category_words = re.findall(r"[a-z0-9]+", label.casefold())
+        if words == category_words:
+            return label
+    return None
+
+
+def _explicit_full_catalog_request(message: str) -> bool:
+    normalized = " ".join(re.findall(r"[a-z0-9]+", message.casefold()))
+    return bool(
+        re.search(r"\b(?:all|every)\s+(?:available\s+)?products\b", normalized)
+        or re.search(r"\b(?:full|entire|complete|whole)\s+(?:product\s+)?catalog\b", normalized)
+        or re.search(r"\b(?:show|list|browse|see)\s+(?:me\s+)?everything\b", normalized)
+        or re.search(r"\b(?:browse|show|view)\s+(?:the\s+)?catalog\b", normalized)
+    )
+
+
 def _get_session(conversation_id: str) -> ChatSession:
     try:
         normalized_id = str(UUID(conversation_id))
@@ -397,16 +428,84 @@ def chat(request: ChatRequest) -> dict:
             intent = None
             product_results = None
             catalog_summary = ""
+            category_browse_note = ""
             if not sensitive_or_urgent:
                 intent = agent.understand(message, safe_history)
                 if intent["intent"] in {"catalog_overview", "catalog_browse"}:
                     catalog = _read_catalog()
-                    catalog_summary = _catalog_summary(catalog)
-                    if intent["intent"] == "catalog_browse":
-                        product_results = catalog
+                    requested_category = (
+                        _requested_category(message, catalog)
+                        if intent["intent"] == "catalog_browse"
+                        else None
+                    )
+                    if requested_category:
+                        matching_category = [
+                            item for item in catalog
+                            if item["category_label"].casefold() == requested_category.casefold()
+                        ]
+                        price_limit = _price_limit(message)
+                        if price_limit is not None:
+                            matching_category = [
+                                item for item in matching_category if item["price"] <= price_limit
+                            ]
+                        product_results = matching_category[:MAX_CHAT_PRODUCTS]
+                        intent = {
+                            "intent": "product_search",
+                            "search_query": requested_category,
+                            "resolved_query": "",
+                        }
+                        catalog_summary = f"{len(matching_category)} {requested_category} listings."
+                        if len(matching_category) > MAX_CHAT_PRODUCTS:
+                            category_browse_note = (
+                                f"Showing the first {MAX_CHAT_PRODUCTS} of {len(matching_category)} "
+                                f"{requested_category} listings. Name a product type to narrow the results."
+                            )
+                    elif (
+                        intent["intent"] == "catalog_browse"
+                        and not _explicit_full_catalog_request(message)
+                    ):
+                        search_query = message
+                        intent = {
+                            "intent": "product_search",
+                            "search_query": search_query,
+                            "resolved_query": "",
+                        }
+                        product_results = _query_products(search_query, catalog)
+                        price_limit = _price_limit(message)
+                        if price_limit is not None:
+                            product_results = [
+                                item for item in product_results if item["price"] <= price_limit
+                            ]
+                    else:
+                        catalog_summary = _catalog_summary(catalog)
+                        if intent["intent"] == "catalog_browse":
+                            product_results = catalog[:MAX_CHAT_PRODUCTS]
+                            if len(catalog) > MAX_CHAT_PRODUCTS:
+                                category_browse_note = (
+                                    f"Showing the first {MAX_CHAT_PRODUCTS} of {len(catalog)} catalog listings. "
+                                    "Search for a product type to narrow the results."
+                                )
                 elif intent["intent"] == "product_search":
                     catalog = _read_catalog()
-                    product_results = _query_products(intent["search_query"], catalog)
+                    requested_category = _requested_category(intent["search_query"], catalog)
+                    if requested_category:
+                        matching_category = [
+                            item for item in catalog
+                            if item["category_label"].casefold() == requested_category.casefold()
+                        ]
+                        price_limit = _price_limit(message)
+                        if price_limit is not None:
+                            matching_category = [
+                                item for item in matching_category if item["price"] <= price_limit
+                            ]
+                        product_results = matching_category[:MAX_CHAT_PRODUCTS]
+                        if len(matching_category) > MAX_CHAT_PRODUCTS:
+                            category_browse_note = (
+                                f"Showing the first {MAX_CHAT_PRODUCTS} of {len(matching_category)} "
+                                f"{requested_category} listings. Name a product type to narrow the results."
+                            )
+                    else:
+                        product_results = _query_products(intent["search_query"], catalog)
                     price_limit = _price_limit(message)
                     if price_limit is not None:
                         product_results = [
@@ -420,6 +519,8 @@ def chat(request: ChatRequest) -> dict:
                 product_results=product_results,
                 catalog_summary=catalog_summary,
             )
+            if category_browse_note:
+                result["text"] = f"{result['text'].rstrip()}\n\n{category_browse_note}"
         except Exception as exc:
             LOGGER.exception("Support agent could not answer a chat request")
             if _llm_provider() == "groq":

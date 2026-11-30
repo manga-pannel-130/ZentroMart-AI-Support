@@ -910,7 +910,7 @@ class ZentroSupportAgent:
             decision = "catalog_overview"
         elif intent_name == "catalog_browse":
             route_notes = (
-                "The full catalog is displayed as product cards below your reply. State its size briefly; "
+                "The catalog results supplied are displayed as product cards below your reply. State their count briefly; "
                 "do not list or recommend extra products in prose."
             )
             render_summary = catalog_summary or f"{len(self.products)} catalog listings are displayed below."

@@ -58,6 +58,10 @@ class _TestGenerator:
         lower = message.casefold()
         if "all products" in lower or "full catalog" in lower:
             return {"intent": "catalog_browse", "search_query": "", "resolved_query": ""}
+        if "list fashion" in lower:
+            return {"intent": "catalog_browse", "search_query": "", "resolved_query": ""}
+        if "pants" in lower or "snowboard" in lower:
+            return {"intent": "catalog_browse", "search_query": "", "resolved_query": ""}
         if "don't know what to buy" in lower:
             return {"intent": "shopping_undecided", "search_query": "", "resolved_query": ""}
         if "keyboard" in lower or "keybo" in lower:
@@ -78,7 +82,7 @@ class _TestGenerator:
             if "under ₹1000" in user.casefold():
                 return "I couldn't find a match within ₹1,000, so I won't show more expensive alternatives."
             return "I couldn't find an exact match, and I won't suggest alternatives."
-        if "full catalog is displayed" in user.casefold():
+        if "catalog results supplied are displayed" in user.casefold():
             return "The full catalog is displayed below. [products.csv]"
         matches = re.findall(r"\[products\.csv:([A-Z]{3}-\d{4})\]", user)
         if matches:
@@ -164,6 +168,48 @@ class StoreSearchTests(unittest.TestCase):
 
         self.assertEqual([item["sku"] for item in results], ["ELE-0001"])
 
+    def test_category_browse_returns_only_requested_category_and_explains_limit(self) -> None:
+        response, _ = self._chat("List fashion")
+
+        self.assertEqual(response["decision"], "product_search")
+        self.assertEqual(len(response["products"]), 40)
+        self.assertTrue(all(item["category_label"] == "Fashion" for item in response["products"]))
+        self.assertIn("first 40 of 50 Fashion listings", response["text"])
+
+    def test_misrouted_product_search_only_returns_matching_products(self) -> None:
+        catalog = [
+            {
+                "sku": "FAS-0001",
+                "title": "Cotton pants",
+                "brand": "Thread Co",
+                "category_label": "Fashion",
+                "description": "Blue cotton pants",
+                "rating": 4.5,
+                "price": 1200,
+            },
+            {
+                "sku": "ELE-0001",
+                "title": "Wireless headphones",
+                "brand": "SoundNest",
+                "category_label": "Electronics",
+                "description": "Noise cancelling headphones",
+                "rating": 4.8,
+                "price": 2000,
+            },
+        ]
+        with patch("src.api._read_catalog", return_value=catalog):
+            response, _ = self._chat("List only pants")
+
+        self.assertEqual(response["decision"], "product_search")
+        self.assertEqual([item["title"] for item in response["products"]], ["Cotton pants"])
+
+    def test_misrouted_unavailable_product_does_not_browse_catalog(self) -> None:
+        response, _ = self._chat("List only snowboards")
+
+        self.assertEqual(response["decision"], "no_catalog_match")
+        self.assertEqual(response["products"], [])
+        self.assertIn("couldn't find an exact match", response["text"].casefold())
+
     def test_llm_prompt_redaction_preserves_price_and_masks_verification_data(self) -> None:
         redacted = redact_sensitive_text(
             "Find headphones under ₹1,000; order 12345678; delivery pincode 110001."
@@ -177,7 +223,8 @@ class StoreSearchTests(unittest.TestCase):
         response, generator = self._chat("List all products along with images")
 
         self.assertEqual(response["decision"], "catalog_browse")
-        self.assertEqual(len(response["products"]), 250)
+        self.assertEqual(len(response["products"]), 40)
+        self.assertIn("first 40 of 250 catalog listings", response["text"])
         self.assertEqual(generator.understood, ["List all products along with images"])
         self.assertEqual(len(generator.generated), 1)
         for item in response["products"]:
